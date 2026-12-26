@@ -1,0 +1,30 @@
+
+[project]
+name = "scale-inference-engine"
+version = "0.1.0"
+description = "Workload-aware AI inference optimization and benchmarking platform."
+readme = "README.md"
+requires-python = ">=3.14"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.11",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "UP",
+    "B",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
