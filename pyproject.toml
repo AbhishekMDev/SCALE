@@ -5,6 +5,9 @@ version = "0.1.0"
 description = "Workload-aware AI inference optimization and benchmarking platform."
 readme = "README.md"
 requires-python = ">=3.14"
+dependencies = [
+    "pydantic-settings>=2.0",
+]
 
 [project.optional-dependencies]
 dev = [
