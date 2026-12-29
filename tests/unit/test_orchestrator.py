@@ -85,9 +85,9 @@ def test_successful_inference_execution():
     result = orchestrator.execute(create_request())
 
     assert result.generated_text == "Transformer attention explained."
-    assert result.input_tokens == 10
-    assert result.output_tokens == 20
-    assert result.total_tokens == 30
+    assert result.metrics.input_tokens == 10
+    assert result.metrics.output_tokens == 20
+    assert result.metrics.total_tokens == 30
     assert result.finish_reason == FinishReason.STOP
 
 
@@ -110,9 +110,9 @@ def test_latency_metrics_are_valid():
 
     result = orchestrator.execute(create_request())
 
-    assert result.latency_ms >= 0
-    assert result.generation_time_ms >= 0
-    assert result.generation_time_ms <= result.latency_ms
+    assert result.metrics.latency_ms >= 0
+    assert result.metrics.generation_time_ms >= 0
+    assert result.metrics.generation_time_ms <= result.metrics.latency_ms
 
 
 def test_prefill_failure_marks_context_failed():
