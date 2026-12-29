@@ -7,7 +7,9 @@ from scale.inference.request import InferenceRequest
 
 
 class InferenceContext(BaseModel):
-    """Coordinates a single inference request and its execution lifecycle.Maintains request data, lifecycle state, and execution timestamps
+    """Coordinates a single inference request and its execution lifecycle.
+
+    Maintains request data, lifecycle state, and execution timestamps
     for monitoring and performance profiling.
     """
 
