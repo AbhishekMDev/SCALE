@@ -1,187 +1,309 @@
-SCALE — Inference Lifecycle State Machine
-Document type: Specification
-Scope: Inference request lifecycle
-Status: Initial model
-Owner: SCALE
+# SCALE — Inference Lifecycle State Machine
 
+**Document Type:** Technical Specification
+**Component:** Inference Lifecycle
+**Status:** Initial Implementation Completed
+**Scope:** Inference request execution lifecycle
+**Owner:** SCALE
 
-Table of Contents
-Purpose
-Core Concept: State Machine
-Lifecycle Stat
-State Meanings
-Allowed Transitions
-Invalid Transitions
-Transition Diagram
-Why the State Machine Matters
-Implementation Direction
-Relationship to SCALE Metrics
-Scope Boundary
+---
 
-1. Purpose
-This document defines the lifecycle states for a SCALE inference request and the rules governing transitions between them.
+## 1. Purpose
 
-An LLM inference request moves through a sequence of execution stages. Modeling that sequence as a state machine:
+This document defines the lifecycle states of an inference request in SCALE and the rules governing transitions between those states.
 
-Makes the lifecycle explicit.
+An inference request progresses through multiple execution stages. SCALE represents this progression using a finite state machine.
 
-Prevents invalid transitions.
+The state machine provides:
 
-Gives SCALE a consistent way to track progress, failures, and performance measurements.
+- Explicit request execution states.
+- Validation of allowed state transitions.
+- Prevention of invalid execution paths.
+- A consistent foundation for future observability and performance analysis.
+- Backend-independent lifecycle management.
 
-2. Core Concept: State Machine
-A state machine is a model in which an entity:
+The lifecycle is designed to remain independent of specific model architectures and inference backends.
 
-Occupies exactly one state at a time, and
+## 2. Core Concept: State Machine
 
-Moves between states only through defined transitions.
+A state machine is a computational model in which an entity:
 
-For SCALE inference requests, the state machine answers questions such as:
+1. Occupies exactly one state at a time.
+2. Transitions between states only through explicitly defined rules.
+3. Cannot perform transitions that violate its defined execution flow.
 
-Question	                    Answered by
-Has the request been received?	CREATED
-Has prompt processing started?	PREFILL
-Is token generation in progress?DECODE
-Has generation completed successfully?COMPLETED
-Did the request fail, and from which stage?	FAILED + failure stage
-This matters because inference execution is ordered:
+For SCALE, the state machine represents the execution progress of an individual inference request.
 
-A request must not decode tokens before prefill completes.
+It answers questions such as:
 
-A completed request must not return to an earlier execution state.
+| Question | State |
+|---|---|
+| Has the request been created? | CREATED |
+| Is prompt processing underway? | PREFILL |
+| Is token generation underway? | DECODE |
+| Has generation completed successfully? | COMPLETED |
+| Has execution failed? | FAILED |
 
-3. Lifecycle States
-State	Meaning
-CREATED	The inference request has been received and accepted for processing.
-PREFILL	The model is processing the input prompt and building the initial inference context.
-DECODE	The model is generating output tokens.
-COMPLETED	The requested generation finished successfully.
-FAILED	The inference request failed before reaching COMPLETED.
-Terminal states: COMPLETED, FAILED
+The lifecycle enforces the ordering of inference execution.
 
-4. State Meanings
-4.1 CREATED
-The request exists, but model execution has not started.
+For example:
 
-Useful for:
+- A request cannot enter DECODE before PREFILL.
+- A request cannot transition directly from PREFILL to COMPLETED.
+- A completed request cannot return to an earlier state.
+- A failed request cannot resume execution through an ordinary state transition.
 
-Validating the request.
+## 3. Lifecycle States
 
-Assigning identifiers.
+SCALE currently defines five lifecycle states.
 
-Recording arrival time.
+| State | Description |
+|---|---|
+| CREATED | The inference request has been created and is awaiting execution. |
+| PREFILL | The model processes the input prompt and prepares the inference context. |
+| DECODE | The model generates output tokens. |
+| COMPLETED | The inference request finishes successfully. |
+| FAILED | The inference request terminates unsuccessfully. |
 
-Preparing execution context.
+### Terminal States
 
-4.2 PREFILL
-The inference engine is processing the input prompt.
+The following states are terminal:
 
-During prefill, the system prepares the model context required for generation. Performance measurements such as Time to First Token (TTFT) are closely related to this stage.
+- COMPLETED
+- FAILED
 
-4.3 DECODE
-The model is producing output tokens after prefill completes.
+Once a request reaches either terminal state, no further lifecycle transitions are permitted.
 
-This state represents the main token-generation loop. Metrics such as Inter-Token Latency (ITL), throughput, and end-to-end latency are primarily observed here.
+## 4. Detailed State Definitions
 
-4.4 COMPLETED
-The request finished successfully.
+### 4.1 CREATED
 
-COMPLETED is a terminal state. A completed request must not transition back to PREFILL, DECODE, or any other execution state.
+The request has been initialized but inference execution has not started.
 
-4.5 FAILED
-The request could not complete successfully.
+Typical activities:
 
-FAILED is also a terminal state for that request instance. Failures should preserve the stage in which the failure occurred so diagnostics and reports can identify whether prefill or decode failed.
+- Request initialization.
+- Request identification.
+- Input validation.
+- Execution preparation.
 
-5. Allowed Transitions
-From State	To State	Condition
-CREATED	PREFILL	Request validation succeeds and inference execution begins.
-CREATED	FAILED	Request cannot start because of invalid input, configuration, or runtime failure.
-PREFILL	DECODE	Prompt processing completes successfully and generation can begin.
-PREFILL	FAILED	Prefill fails due to model, runtime, resource, or request errors.
-DECODE	COMPLETED	The requested generation finishes successfully.
-DECODE	FAILED	Token generation fails before completion.
-COMPLETED	—	Terminal state. No outgoing transitions.
-FAILED	—	Terminal state. No outgoing transitions for the same request instance.
+### 4.2 PREFILL
 
-6. Invalid Transitions
+The inference backend processes the input prompt.
+
+During this phase, the model processes input tokens and prepares the context required for autoregressive generation.
+
+Related performance concepts:
+
+- Prompt processing latency.
+- Time to First Token (TTFT).
+
+### 4.3 DECODE
+
+The inference backend generates output tokens using the prepared context.
+
+This stage represents autoregressive token generation.
+
+Related performance concepts:
+
+- Inter-Token Latency (ITL).
+- Time Per Output Token (TPOT).
+- Generation throughput.
+
+### 4.4 COMPLETED
+
+The inference request has finished successfully.
+
+This is a terminal state.
+
+No transition from COMPLETED to another lifecycle state is allowed.
+
+### 4.5 FAILED
+
+The inference request has terminated unsuccessfully.
+
+Possible failure sources include:
+
+- Invalid execution input.
+- Model execution errors.
+- Backend failures.
+- Resource-related failures.
+- Runtime exceptions.
+
+This is a terminal state for the current request instance.
+
+A retry should be represented as a new request or handled through a separately defined retry mechanism.
+
+## 5. Allowed State Transitions
+
+The initial SCALE lifecycle defines the following transitions.
+
+| Current State | Next State | Condition |
+|---|---|---|
+| CREATED | PREFILL | Inference execution begins. |
+| CREATED | FAILED | Request execution cannot begin. |
+| PREFILL | DECODE | Prompt processing completes successfully. |
+| PREFILL | FAILED | Prompt processing fails. |
+| DECODE | COMPLETED | Generation finishes successfully. |
+| DECODE | FAILED | Generation fails. |
+
+COMPLETED and FAILED have no outgoing transitions.
+
+## 6. Invalid State Transitions
+
 The following transitions must be rejected:
-COMPLETED → PREFILL
-COMPLETED → DECODE
-COMPLETED → FAILED
-FAILED → PREFILL
-FAILED → DECODE
-FAILED → COMPLETED
-DECODE → PREFILL
-PREFILL → COMPLETED without entering DECODE
-Any transition that skips a required earlier stage
-Note: If a request must be retried after failure, the retry should be modeled as a new request or an explicitly defined recovery flow — not as a silent backward move of the same request through the lifecycle.
 
-7. Transition Diagram
+| Current State | Invalid Next State |
+|---|---|
+| COMPLETED | PREFILL, DECODE, FAILED |
+| FAILED | PREFILL, DECODE, COMPLETED |
+| DECODE | PREFILL |
+| PREFILL | COMPLETED |
 
-![Inference lifecycle state machine](assets/inference-lifecycle.png)
+Any transition not explicitly defined in the allowed-transition rules is invalid.
 
-The diagram is intentionally simplified. The authoritative rules are the allowed-transition table in §5.
+The implementation rejects invalid transitions using `ValueError`.
 
-8. Why the State Machine Matters
-8.1 Correctness
-Prevents impossible execution paths, such as generating tokens before prompt processing completes.
+## 7. State Transition Diagram
 
-8.2 Observability
-Each transition can be logged with timestamps, supporting latency analysis and identifying where time is spent.
+```mermaid
+stateDiagram-v2
+    [*] --> CREATED
 
-8.3 Failure Diagnosis
-Recording the transition into FAILED preserves the lifecycle stage that caused the failure.
+    CREATED --> PREFILL
+    CREATED --> FAILED
 
-8.4 Benchmark Integrity
-SCALE measures inference performance. A well-defined lifecycle ensures benchmark measurements correspond to known execution stages rather than ambiguous request states.
+    PREFILL --> DECODE
+    PREFILL --> FAILED
 
-8.5 Extensibility
-Future states — cancellation, queueing, retry, backend handoff — can be added without changing the basic request lifecycle model.
+    DECODE --> COMPLETED
+    DECODE --> FAILED
 
-9. Implementation Direction
-The Python implementation should represent lifecycle states explicitly, for example with an enum:
+    COMPLETED --> [*]
+    FAILED --> [*]
+```
 
-python
-class InferenceState(Enum):
-    CREATED = "CREATED"
-    PREFILL = "PREFILL"
-    DECODE = "DECODE"
-    COMPLETED = "COMPLETED"
-    FAILED = "FAILED"
-Transition logic should:
+The diagram represents the initial lifecycle model. The allowed-transition table remains the authoritative specification.
 
-Accept only transitions defined in the allowed-transition table.
+## 8. Implementation in SCALE
 
-Reject invalid transitions with a specific exception.
+The lifecycle implementation is located at:
 
-Record the previous state, new state, timestamp, and failure reason when applicable.
+`src/scale/inference/lifecycle.py`
 
-Keep COMPLETED and FAILED terminal unless a separate retry mechanism is introduced.
+The implementation uses Python's `StrEnum` to represent lifecycle phases.
 
-Avoid coupling lifecycle rules to a specific inference backend.
+The defined states are:
 
-10. Relationship to SCALE Metrics
-The lifecycle states align with SCALE's performance focus:
-Lifecycle Stage	Relevant Metrics
-CREATED	Request arrival time, queue wait time (if added later)
-PREFILL	Time to First Token, prompt-processing latency
-DECODE	Inter-Token Latency, token throughput, generation latency
-COMPLETED	End-to-end latency, successful request count
-FAILED	Failure rate, failure stage, error classification
-11. Scope Boundary
-This document defines the initial lifecycle model only.
+- `CREATED`
+- `PREFILL`
+- `DECODE`
+- `COMPLETED`
+- `FAILED`
 
-It does not yet define:
+### 8.1 Transition Validation
 
-Cancellation behavior
+The lifecycle implementation validates transitions against the allowed-transition rules.
 
-Retry policy
+A valid transition updates the current lifecycle phase.
 
-Queueing states
+An invalid transition raises `ValueError`.
 
-Multi-request batching states
+### 8.2 Terminal-State Protection
 
-Backend-specific execution details
+COMPLETED and FAILED are terminal states.
 
-Those behaviors should be introduced only when required by implementation needs and documented as extensions to this model.
+The implementation prevents further transitions from these states.
+
+### 8.3 Backend Independence
+
+The lifecycle state machine does not perform model execution.
+
+It does not depend on a specific:
+
+- Model architecture.
+- Tokenizer.
+- Inference framework.
+- GPU vendor.
+- Inference backend.
+
+Its responsibility is limited to managing and validating request execution phases.
+
+## 9. Relationship to SCALE Performance Metrics
+
+Lifecycle phases provide useful execution context for future performance measurement.
+
+| Lifecycle Phase | Related Performance Concepts |
+|---|---|
+| CREATED | Request arrival and queue waiting time |
+| PREFILL | Prompt processing latency and TTFT |
+| DECODE | ITL, TPOT and generation throughput |
+| COMPLETED | End-to-end latency and successful request count |
+| FAILED | Failure rate and failure classification |
+
+Important distinction:
+
+The lifecycle state machine defines execution phases. It does not independently calculate or collect these performance metrics.
+
+Dedicated metrics and profiling components are responsible for measurement.
+
+## 10. Relationship to Other SCALE Components
+
+The inference lifecycle is one part of the broader SCALE architecture.
+
+| Component | Responsibility |
+|---|---|
+| InferenceRequest | Defines the input required for inference. |
+| InferenceLifecycle | Manages and validates execution phases. |
+| InferenceContext | Maintains request execution context. |
+| InferenceBackend | Defines the backend execution interface. |
+| InferenceOrchestrator | Coordinates inference execution. |
+| InferenceMetrics | Handles inference-related measurements. |
+| RequestTelemetry | Captures request-level workload information. |
+
+These components have separate responsibilities and should not be tightly coupled.
+
+## 11. Current Scope and Limitations
+
+The initial lifecycle implementation provides:
+
+- Explicit execution states.
+- Allowed-transition validation.
+- Invalid-transition rejection.
+- Terminal-state protection.
+
+The following capabilities are not yet implemented by the lifecycle state machine:
+
+- Transition history.
+- Per-transition timestamps.
+- Failure-reason storage.
+- Cancellation states.
+- Queueing states.
+- Retry policies.
+- Backend-specific execution states.
+- Multi-request batch lifecycle management.
+
+These capabilities may be introduced through future architectural extensions.
+
+## 12. Future Extension Direction
+
+Future lifecycle extensions should preserve the existing state machine's correctness.
+
+Potential extensions include:
+
+- Request queueing and scheduling.
+- Cancellation and timeout handling.
+- Retry and recovery workflows.
+- Transition event logging.
+- Failure classification.
+- Integration with workload and benchmark profiling.
+
+Any new state or transition must be explicitly documented and covered by automated tests.
+
+---
+
+**Document Maintenance**
+
+This specification must be updated whenever lifecycle behavior changes in the implementation.
+
+The Python implementation and its automated tests are the authoritative sources for implemented behavior.

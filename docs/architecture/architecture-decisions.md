@@ -242,6 +242,42 @@ Start with PyTorch and evaluate additional backends such as ONNX Runtime and vLL
 
 ---
 
+## ADR-009: Model-Agnostic Core Architecture
+
+**Status:** Accepted
+
+### Context
+
+SCALE is designed to profile and optimize inference workloads across different model architectures and inference backends.
+
+Hardcoding assumptions about specific model families, architectures, or execution frameworks would restrict extensibility and introduce unnecessary coupling.
+
+### Decision
+
+SCALE will maintain a model-agnostic core architecture.
+
+The core platform must not depend on a specific model family or inference backend.
+
+Model-specific and backend-specific functionality will be implemented through dedicated inspection components and backend adapters.
+
+### Architectural Principles
+
+- Model architecture metadata must be represented through normalized schemas.
+- Model configuration inspection must preserve unknown configuration fields where practical.
+- Backend-specific execution logic must remain isolated.
+- Core workload profiling must operate on normalized telemetry.
+- Model compatibility must depend on actual backend capabilities rather than assumptions based on model names.
+
+### Consequences
+
+- New model architectures can be supported without redesigning the core.
+- Additional inference backends can be integrated independently.
+- Backend capabilities and limitations must be explicitly documented.
+- Adapter interfaces require careful design and testing.
+- Some features may remain unavailable when a backend does not expose the required information.
+
+---
+
 ## Decision Review Policy
 
 Architectural decisions should be reviewed when:
