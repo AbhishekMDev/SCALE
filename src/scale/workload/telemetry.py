@@ -1,4 +1,3 @@
-
 # Request-level telemetry models for workload profiling
 
 from datetime import datetime
